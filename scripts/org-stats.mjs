@@ -5,7 +5,7 @@
 // Env:   STATS_ORGS   comma-separated organizations (default: Mides-Projects,Mides-Games)
 //        STATS_TOKEN_<ORG>  read-only token for that org, ORG upper-cased with non
 //                           alphanumerics as "_" (STATS_TOKEN_MIDES_PROJECTS); falls
-//                           back to STATS_TOKEN, then GITHUB_TOKEN.
+//                           back to STATS_TOKEN.
 //
 // Only aggregated numbers go into the card: private repository names never leave
 // the script, because the card is served on the public organization profile.
@@ -24,7 +24,9 @@ const monthAgo = new Date(now.getTime() - 30 * 86400e3);
 
 function tokenFor(org) {
   const key = "STATS_TOKEN_" + org.toUpperCase().replace(/[^A-Z0-9]/g, "_");
-  const token = process.env[key] || process.env.STATS_TOKEN || process.env.GITHUB_TOKEN;
+  // GITHUB_TOKEN is not a fallback: it only sees public repositories and would
+  // publish a card with a few repos as if it were the whole organization.
+  const token = process.env[key] || process.env.STATS_TOKEN;
   if (!token) throw new Error(`no token for ${org}: set ${key} or STATS_TOKEN`);
   return token;
 }
