@@ -1,4 +1,4 @@
-`<div align="center">
+<div align="center">
 
 # Mides Projects ®
 
@@ -45,4 +45,4 @@ The card is redrawn every day.
 
 ---
 
-<p align="center"><sub>All rights reserved to Mides Projects LLC ®</sub></p>`
+<p align="center"><sub>All rights reserved to Mides Projects LLC ®</sub></p>
