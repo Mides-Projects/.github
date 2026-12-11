@@ -138,7 +138,6 @@ async function orgStats(org) {
 
 const C = {
   bg: "#0d1117", panel: "#161b22", line: "#30363d", text: "#e6edf3", muted: "#8b949e",
-  accent: "#f0883e", bar: "#f0883e",
 };
 const LANG = {
   Kotlin: "#A97BFF", Java: "#B07219", TypeScript: "#3178C6", JavaScript: "#F1E05A",
@@ -146,10 +145,10 @@ const LANG = {
   Groovy: "#4298B8", Lua: "#000080", Go: "#00ADD8", "C++": "#F34B7D", C: "#555555",
 };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const fmt = (n) => n.toLocaleString("es-AR");
+const fmt = (n) => n.toLocaleString("en-US");
 const font = `font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"`;
 
-function render(all) {
+function render(all, theme) {
   const W = 860;
   const g = {
     repos: all.reduce((a, o) => a + o.repos, 0),
@@ -169,16 +168,16 @@ function render(all) {
   let y = 0;
 
   // Header
-  parts.push(`<text x="32" y="46" fill="${C.text}" font-size="22" font-weight="700">Actividad de Mides en GitHub</text>`);
-  parts.push(`<text x="32" y="70" fill="${C.muted}" font-size="13">${esc(all.map((o) => o.org).join(" · "))} — trabajo global sumado</text>`);
+  parts.push(`<text x="32" y="46" fill="${C.text}" font-size="22" font-weight="700">${esc(theme.title)}</text>`);
+  parts.push(`<text x="32" y="70" fill="${C.muted}" font-size="13">${esc(theme.subtitle)}</text>`);
   y = 96;
 
   // Big numbers
   const tiles = [
-    ["Repositorios", fmt(g.repos), `${fmt(g.active)} activos en 30 días`],
-    ["Commits totales", fmt(g.commits), "en las ramas principales"],
-    [`Commits ${now.getUTCFullYear()}`, fmt(g.year), "desde el 1 de enero"],
-    ["Últimos 30 días", fmt(g.month), `≈ ${fmt(Math.round(g.month / 30))} por día`],
+    ["Repositories", fmt(g.repos), `${fmt(g.active)} active in 30 days`],
+    ["Total commits", fmt(g.commits), "on default branches"],
+    [`Commits in ${now.getUTCFullYear()}`, fmt(g.year), "since January 1"],
+    ["Last 30 days", fmt(g.month), `â‰ˆ ${fmt(Math.round(g.month / 30))} per day`],
   ];
   const tw = (W - 64 - 3 * 12) / 4;
   tiles.forEach(([label, value, sub], i) => {
@@ -191,28 +190,28 @@ function render(all) {
   y += 92 + 28;
 
   // Weekly bars, last 52 weeks
-  parts.push(`<text x="32" y="${y}" fill="${C.text}" font-size="14" font-weight="600">Commits por semana · últimas 52 semanas</text>`);
+  parts.push(`<text x="32" y="${y}" fill="${C.text}" font-size="14" font-weight="600">Commits per week Â· last 52 weeks</text>`);
   y += 12;
   const chartH = 90;
   const max = Math.max(1, ...g.weeks);
   const bw = (W - 64) / 52;
   g.weeks.forEach((n, i) => {
     const h = Math.max(n ? 2 : 0, Math.round((n / max) * chartH));
-    parts.push(`<rect x="${(32 + i * bw + 1).toFixed(1)}" y="${y + chartH - h}" width="${(bw - 2).toFixed(1)}" height="${h}" rx="1.5" fill="${C.bar}"><title>${fmt(n)} commits</title></rect>`);
+    parts.push(`<rect x="${(32 + i * bw + 1).toFixed(1)}" y="${y + chartH - h}" width="${(bw - 2).toFixed(1)}" height="${h}" rx="1.5" fill="${theme.accent}"><title>${fmt(n)} commits</title></rect>`);
   });
   parts.push(`<line x1="32" y1="${y + chartH + 0.5}" x2="${W - 32}" y2="${y + chartH + 0.5}" stroke="${C.line}"/>`);
-  parts.push(`<text x="32" y="${y + chartH + 16}" fill="${C.muted}" font-size="11">hace un año</text>`);
-  parts.push(`<text x="${W - 32}" y="${y + chartH + 16}" fill="${C.muted}" font-size="11" text-anchor="end">esta semana · pico ${fmt(max)}</text>`);
+  parts.push(`<text x="32" y="${y + chartH + 16}" fill="${C.muted}" font-size="11">a year ago</text>`);
+  parts.push(`<text x="${W - 32}" y="${y + chartH + 16}" fill="${C.muted}" font-size="11" text-anchor="end">this week Â· peak ${fmt(max)}</text>`);
   y += chartH + 40;
 
   // Languages
-  parts.push(`<text x="32" y="${y}" fill="${C.text}" font-size="14" font-weight="600">Lenguajes</text>`);
+  parts.push(`<text x="32" y="${y}" fill="${C.text}" font-size="14" font-weight="600">Languages</text>`);
   y += 12;
   const langTotal = Object.values(g.languages).reduce((a, b) => a + b, 0) || 1;
   const langs = Object.entries(g.languages).sort((a, b) => b[1] - a[1]);
   const top = langs.slice(0, 6);
   const rest = langs.slice(6).reduce((a, [, b]) => a + b, 0);
-  if (rest) top.push(["Otros", rest]);
+  if (rest) top.push(["Other", rest]);
   let lx = 32;
   parts.push(`<clipPath id="lb"><rect x="32" y="${y}" width="${W - 64}" height="10" rx="5"/></clipPath><g clip-path="url(#lb)">`);
   for (const [l, b] of top) {
@@ -231,12 +230,13 @@ function render(all) {
   }
   y += 30;
 
-  // Per organization table
-  parts.push(`<text x="32" y="${y}" fill="${C.text}" font-size="14" font-weight="600">Detalle por organización</text>`);
+  // Per organization table, only when the card adds several organizations
+  if (all.length > 1) {
+  parts.push(`<text x="32" y="${y}" fill="${C.text}" font-size="14" font-weight="600">Per organization</text>`);
   y += 14;
   const cols = [
-    ["Organización", 32, "start"], ["Repos", 300, "end"], ["Activos 30 d", 410, "end"],
-    ["Commits", 520, "end"], [String(now.getUTCFullYear()), 620, "end"], ["30 días", 710, "end"], ["Lenguaje", 730, "start"],
+    ["Organization", 32, "start"], ["Repos", 300, "end"], ["Active 30 d", 410, "end"],
+    ["Commits", 520, "end"], [String(now.getUTCFullYear()), 620, "end"], ["30 days", 710, "end"], ["Language", 730, "start"],
   ];
   parts.push(`<rect x="24" y="${y}" width="${W - 48}" height="${30 + all.length * 30 + 34}" rx="10" fill="${C.panel}" stroke="${C.line}"/>`);
   y += 22;
@@ -250,7 +250,7 @@ function render(all) {
     });
     y += 4;
   };
-  const topLang = (l) => (Object.entries(l).sort((a, b) => b[1] - a[1])[0] || ["—"])[0];
+  const topLang = (l) => (Object.entries(l).sort((a, b) => b[1] - a[1])[0] || ["â€”"])[0];
   for (const o of all) {
     parts.push(`<line x1="32" y1="${y + 0.5}" x2="${W - 32}" y2="${y + 0.5}" stroke="${C.line}"/>`);
     row([o.org, fmt(o.repos), fmt(o.active), fmt(o.commits), fmt(o.year), fmt(o.month), topLang(o.languages)]);
@@ -258,9 +258,10 @@ function render(all) {
   parts.push(`<line x1="32" y1="${y + 0.5}" x2="${W - 32}" y2="${y + 0.5}" stroke="${C.line}"/>`);
   row(["Global", fmt(g.repos), fmt(g.active), fmt(g.commits), fmt(g.year), fmt(g.month), topLang(g.languages)], true);
   y += 34;
+  }
 
   const stamp = now.toISOString().slice(0, 16).replace("T", " ") + " UTC";
-  parts.push(`<text x="32" y="${y}" fill="${C.muted}" font-size="11">Commits en la rama principal de cada repositorio, sin forks. Actualizado ${esc(stamp)}.</text>`);
+  parts.push(`<text x="32" y="${y}" fill="${C.muted}" font-size="11">Commits on the default branch of every repository, forks excluded. Updated ${esc(stamp)}.</text>`);
   y += 22;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${y}" viewBox="0 0 ${W} ${y}" ${font}>
@@ -272,11 +273,25 @@ ${parts.join("\n")}
 
 const all = [];
 for (const org of ORGS) {
-  console.log(`counting ${org}…`);
+  console.log(`counting ${org}â€¦`);
   all.push(await orgStats(org));
 }
 await mkdir(OUT, { recursive: true });
-await writeFile(join(OUT, "mides-stats.svg"), render(all));
+// One card adding every organization, plus one card per organization for its own
+// profile (mides-games-stats.svg, ...), each with that organization's accent.
+const ACCENT = { "Mides-Projects": "#f0883e", "Mides-Games": "#a371f7", "Mides-Studio": "#3fb950" };
+await writeFile(join(OUT, "mides-stats.svg"), render(all, {
+  title: "Mides on GitHub",
+  subtitle: `${all.map((o) => o.org).join(" Â· ")} â€” global work, added up`,
+  accent: ACCENT["Mides-Projects"],
+}));
+for (const o of all) {
+  await writeFile(join(OUT, `${o.org.toLowerCase()}-stats.svg`), render([o], {
+    title: `${o.org.replace("-", " ")} on GitHub`,
+    subtitle: `Activity of the ${o.org} organization`,
+    accent: ACCENT[o.org] || "#58a6ff",
+  }));
+}
 await writeFile(join(OUT, "mides-stats.json"), JSON.stringify({
   updated: now.toISOString(),
   orgs: all.map(({ languages, weeks, ...o }) => o),
