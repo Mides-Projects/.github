@@ -106,6 +106,12 @@ async function mapLimit(items, limit, fn) {
 async function orgStats(org) {
   const token = tokenFor(org);
   const repos = (await paginate(token, `/orgs/${org}/repos?type=all`)).filter((r) => !r.fork);
+  // Both organizations are mostly private: a token that sees no private repository
+  // is still pending approval or was made for public repositories only, and its
+  // card would pass a few repos off as the whole organization.
+  if (!repos.some((r) => r.private) && process.env.STATS_ALLOW_PUBLIC_ONLY !== "1") {
+    throw new Error(`the token for ${org} sees no private repository: approve it in the organization or give it "All repositories"`);
+  }
   const perRepo = await mapLimit(repos, 6, async (r) => {
     const branch = r.default_branch;
     const [total, year, month, langs, weeks] = await Promise.all([
