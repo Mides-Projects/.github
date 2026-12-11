@@ -1,0 +1,53 @@
+name: Org stats
+
+# Redraws the activity card shown on the organization profile once a day and
+# publishes it on GitHub Pages, so nothing is committed to the repository.
+#
+# Setup, once:
+#   - Settings → Pages → Source: GitHub Actions.
+#   - Secrets STATS_TOKEN_MIDES_PROJECTS and STATS_TOKEN_MIDES_GAMES: one fine-grained
+#     token per organization (resource owner = that org, all repositories,
+#     Metadata + Contents read-only). Adding an organization = add it to STATS_ORGS
+#     and map its STATS_TOKEN_<ORG> secret below.
+
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: org-stats
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Count and draw
+        env:
+          STATS_ORGS: Mides-Projects,Mides-Games
+          STATS_TOKEN_MIDES_PROJECTS: ${{ secrets.STATS_TOKEN_MIDES_PROJECTS }}
+          STATS_TOKEN_MIDES_GAMES: ${{ secrets.STATS_TOKEN_MIDES_GAMES }}
+        run: node scripts/org-stats.mjs site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
